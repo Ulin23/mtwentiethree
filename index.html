@@ -17,6 +17,17 @@
 
     <div id="cursor-spotlight"></div>
 
+    <!-- shown only on phones and tablets (see initSmallScreenNotice in js/script.js) -->
+    <div class="notice" id="small-screen-notice" role="dialog" aria-modal="true" aria-labelledby="notice-title" hidden>
+        <div class="notice-card">
+            <p class="notice-eyebrow">- ! Before You Enter ! -</p>
+            <h2 class="notice-title" id="notice-title">This Café Was Built for a Bigger Screen.</h2>
+            <p class="notice-text">You can still wander in from your phone or tablet. For the full experience, with the hover effects, the spotlight and the wide collage, come back on a desktop or laptop.</p>
+            <p class="notice-hint">Sound on. Tap to explore.</p>
+            <button class="notice-button" id="notice-enter" type="button">Enter Anyway</button>
+        </div>
+    </div>
+
     <div class="container" id="container">
         <div id="particles"></div>
         <div id="mirror"></div>
