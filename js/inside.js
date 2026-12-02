@@ -17,7 +17,13 @@ document.addEventListener('DOMContentLoaded', () => {
     initIdentityRandomizers();
     initExistentialistWander();
     initSessionEnd();
+    initAudioOnFirstTouch();
 });
+
+/* true on phones and tablets (matches the 1024px breakpoint in inside.css) */
+function isSmallScreen() {
+    return window.matchMedia('(max-width: 1024px)').matches;
+}
 
 /* ---- background particle field (particles.js) ---- */
 function initBackgroundParticles() {
@@ -64,10 +70,21 @@ function initCountdown() {
 /* ---- cursor-following spotlight ---- */
 function initCursorSpotlight() {
     const spotlight = document.getElementById('cursor-spotlight');
-    window.addEventListener('mousemove', (event) => {
-        spotlight.style.left = `${event.clientX}px`;
-        spotlight.style.top = `${event.clientY}px`;
-    });
+
+    function moveTo(x, y) {
+        spotlight.style.left = `${x}px`;
+        spotlight.style.top = `${y}px`;
+    }
+
+    window.addEventListener('mousemove', (event) => moveTo(event.clientX, event.clientY));
+
+    // touch screens: the spotlight follows the finger
+    function followTouch(event) {
+        const touch = event.touches[0];
+        if (touch) moveTo(touch.clientX, touch.clientY);
+    }
+    window.addEventListener('touchstart', followTouch, { passive: true });
+    window.addEventListener('touchmove', followTouch, { passive: true });
 }
 
 /* ---- "Me, Myself, and I" card drifts to a random spot on hover ---- */
@@ -75,9 +92,22 @@ function initIdentityCard() {
     const identity = document.getElementById('user-identity');
     identity.innerText = 'Me,Myself,andI';
     identity.addEventListener('mouseover', () => moveToRandomPosition(identity));
+    // touch screens have no hover: the card jumps away when it is tapped
+    identity.addEventListener('touchstart', () => moveToRandomPosition(identity), { passive: true });
 }
 
 function moveToRandomPosition(element) {
+    // phones/tablets: stay in the top third of the screen, never more than
+    // a third of the card off either side, so it can always be tapped again
+    if (isSmallScreen()) {
+        const minLeft = -element.offsetWidth / 3;
+        const maxLeft = window.innerWidth - (element.offsetWidth * 2) / 3;
+        const maxTop = Math.max(window.innerHeight / 3 - element.offsetHeight, 0);
+        element.style.left = `${Math.floor(minLeft + Math.random() * (maxLeft - minLeft))}px`;
+        element.style.top = `${Math.floor(Math.random() * maxTop)}px`;
+        return;
+    }
+
     const OFFSET_LEFT = -230;
     const OFFSET_TOP = 300;
     const maxLeft = document.body.clientWidth - element.clientWidth - OFFSET_LEFT;
@@ -125,12 +155,30 @@ function initBlackHoleReveal() {
     const finishButton = document.getElementById('finish');
     const blackHole = document.getElementById('black-hole');
 
-    finishButton.addEventListener('mouseover', () => {
+    const TAP_GUARD_MS = 500;
+    let revealedAt = 0;
+
+    function revealBlackHole() {
+        if (blackHole.style.display !== 'inline-block') revealedAt = Date.now();
         finishButton.style.display = 'none';
         blackHole.style.display = 'inline-block';
+    }
+
+    finishButton.addEventListener('mouseover', revealBlackHole);
+    // touch screens have no hover: the first tap reveals the black hole, the second tap enters it
+    finishButton.addEventListener('click', revealBlackHole);
+    blackHole.parentElement.addEventListener('click', (event) => {
+        // ignore the same tap that just revealed the black hole
+        if (Date.now() - revealedAt < TAP_GUARD_MS) event.preventDefault();
     });
 
+    // a tap also sends a fake "mouse left" signal that would hide the black hole again straight away
+    let lastTouchAt = 0;
+    window.addEventListener('touchstart', () => { lastTouchAt = Date.now(); }, { passive: true });
+    window.addEventListener('touchend', () => { lastTouchAt = Date.now(); }, { passive: true });
+
     blackHole.addEventListener('mouseout', () => {
+        if (Date.now() - lastTouchAt < 1000) return; // touch screen: keep it open
         blackHole.style.display = 'none';
         finishButton.style.display = 'block';
     });
@@ -220,6 +268,12 @@ function initIdentityRandomizers() {
             userIdentity.style.fontFamily = fonts[Math.floor(Math.random() * fonts.length)];
         },
         'size-image': () => {
+            if (isSmallScreen()) {
+                // scaled to the screen: 6%–13% of its width (the same share 80–180px is of a desktop)
+                const width = window.innerWidth;
+                userIdentity.style.fontSize = `${Math.floor(width * (0.06 + Math.random() * 0.07))}px`;
+                return;
+            }
             userIdentity.style.fontSize = `${Math.floor(Math.random() * 100) + 80}px`;
         },
         'color-image': () => {
@@ -294,4 +348,19 @@ function initSessionEnd() {
         document.getElementById('finish-video').style.display = 'block';
         document.getElementById('half-earth').style.display = 'block';
     }, SESSION_LENGTH_MS);
+}
+
+/* ---- phones block autoplay sound, so start the music on the first tap/click instead ---- */
+function initAudioOnFirstTouch() {
+    const audio = document.querySelector('audio');
+    if (!audio) return;
+
+    function start() {
+        if (audio.paused) audio.play().catch(() => {});
+        window.removeEventListener('pointerdown', start);
+        window.removeEventListener('keydown', start);
+    }
+
+    window.addEventListener('pointerdown', start);
+    window.addEventListener('keydown', start);
 }
